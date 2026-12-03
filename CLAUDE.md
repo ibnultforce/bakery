@@ -30,6 +30,8 @@ knowledge/           what Claude knows from previous work: owner's notes + autom
 dist/                generated output; never edit, never commit
 ```
 
+**Starter templates are built from this template.** twinstack-web's new-site gallery (`server/kits/`) shows each template as this site built with its pages, and copies those pages into new sites. They rely on the header and footer partials, `base.html`, `styles/main.css`, `{{ site.* }}` in page bodies (`site.name`, `site.description`, `site.contact.*`), `{{# if }}`, and `STARTER_TEXT` in `scripts/lib/design-rules.js` never matching their text. After a change to any of those, run `npm --prefix ../Twinstack-web/server run kits:build` (it builds and checks every template, failing on any check warning) and commit the new previews in twinstack-web; its kit test fails until you do.
+
 ## Commands
 
 ```bash
@@ -67,11 +69,48 @@ npm run seo:claude -- <page> ["<direction>"]       # Claude writes the title, de
 npm run seo:claude:preview -- <page>               # same, print only, write nothing
 npm run seo:claude -- --all ["<direction>"]        # every page without its own SEO title or description (--force: all)
 npm run seo:report                                 # seo-report.html (gitignored): every page as a search result
+npm run translate -- --add=fr [--label="Français"]  # add a language to site.config.json (--remove=fr stops building it)
+npm run translate -- --hide=fr / --show=fr          # keep a language but show it only in previews, or to visitors again
+npm run translate -- --menu=on|off --remember=on|off  # the language dropdown on every page, and keeping a visitor's choice for their tab
+npm run translate -- fr [--update]                 # Claude translates every page, menu label and content/data file missing in fr (--update: outdated ones too)
+npm run translate -- fr <page>                     # one page; npm run translate:preview prints, writes nothing
+npm run translate:status                           # every page's state per language (--json=<file> for the web app)
+npm test                                           # node --test scripts/tests/*.test.js (multilingual sites)
 ```
 
-There is no separate lint or test suite — `npm run check` (build + link/URL/SEO
-validation) is the correctness gate. There is no way to build or check a single
-page; both always run over the whole site.
+`npm run check` (build + link/URL/SEO validation) is the correctness gate; `npm test` covers
+only the multilingual code. There is no way to build or check a single page; both always run
+over the whole site.
+
+**Multilingual sites** (`scripts/lib/i18n.js`, `scripts/translate.js`, rules in
+`scripts/lib/translate-rules.js`): `site.config.json` → `languages` (`[{ code, label, locale }]`,
+besides `language`, the site's own). A page's translation is the file at the same path under
+`content/translations/<code>/` (`content/pages/about.md` → `content/translations/fr/pages/about.md`),
+built at `/<code>/…`; it takes `slug`, `url`, `layout`, `order`, `date` and `draft` from its page
+(`LOCKED_FIELDS`) and records `sourceHash`, so a page edited since shows as outdated. Translations
+stay out of the collections (listings and menus show one language) but are in `all`, the sitemap
+(with `xhtml:link` alternates) and the search and agent indexes (`lang`). On a translated page the
+build points menu links, listings, `pageUrls` and the page's own `href`s at that language's
+pages where they exist (`localiseNav`, `localiseLinks`) and takes menu wording from
+`content/translations/<code>/menu.json`; `base.html` sets `lang`, `og:locale` and hreflang links
+(x-default: the site's language) and shows `templates/partials/language-switcher.html` (a
+`<details>` dropdown; `site.js` closes it on Esc or a click outside) on every page of a multilingual
+site (`languageSwitcher`), listing every language it shows. Every page exists in every shown
+language: one not translated yet is built at `/<code>/…` with its own words (`fallbackPages` in
+`lib/content.js`: `fallback`, `contentLang` for `<html lang>`, `noindex`, canonical to the page),
+inside that language's menus, links and wording, so a language is on the site from the moment it's
+added until it's removed; hreflang, the sitemap and the indexes list only real translations. A
+language with `hidden: true` keeps its files and is translated but built only for previews
+(`--drafts`; `siteLanguages(site, { includeHidden })`). Shared wording in `content/data/<name>.json`
+(not navigation, redirects or scripts) has its translation in
+`content/translations/<code>/data/<name>.json`, merged over the file for that language's pages
+(`mergeData`: strings only, where the shape matches), with each source file's hash in
+`data/_sources.json`; `dataProblems` refuses a reply that changes keys, lists, numbers, addresses or
+template tags. `site.config.json` → `languageMenu` (`languageMenuSettings`): `show` (default on) leaves the dropdown out when false, every language's pages still built; `remember` (default off) puts `data-remember` on it, and `site.js` then keeps the language a visitor picks in `sessionStorage` (`twinstack-language`) and moves a page in another language to that one, until the tab closes. A site without `languages` builds exactly as before. Claude's translation must keep every
+HTML element, template tag and link of the page (`translationProblems`); it gets one correction and
+is never written while it fails. `check.js` warns about a translation with no page, and the SEO
+audit compares titles only within a language. The Twinstack web app's Languages tool runs these
+commands and detects support by `scripts/translate.js`.
 
 ## Architecture
 
@@ -98,14 +137,18 @@ page; both always run over the whole site.
    canonical, robots and social tags, from `lib/seo.js`).
 4. After all pages are written, `build.js` generates `sitemap.xml`, `rss.xml`,
    `robots.txt`, `search-index.json` and `_redirects` (from
-   `content/data/redirects.json`), then copies `assets/` and any `static/` into
+   `content/data/redirects.json`, whose rules are `{ from, to, active }`; an older rule with a
+   `status` and no `active` counts as active). GitHub Pages ignores `_redirects`, so each active rule
+   also gets a small page at its old address (`redirectPage`: instant refresh plus `location.replace`
+   keeping `?…`/`#…`, canonical, noindex), unless a built page or a `static/` file is already there.
+   Then it copies `assets/` and any `static/` into
    `dist/`. `lib/css.js` compiles `styles/main.css` with the Tailwind CLI after
    pages render (so Tailwind sees the generated HTML) and before assets are
    copied.
 5. `scripts/dev.js` reruns this whole build (with `--drafts`) on any change
    under `content/`, `templates/`, `styles/`, `assets/js`, `assets/img`,
    `site.config.json` or `scripts/`, and serves `dist/` with clean URLs. Every
-   root-relative `href`/`src` is written with `basePath()` from
+   root-relative `href`/`src` (and `poster`, `action`, `data-bg`, each `srcset` candidate and `url(…)`; `withBase` in `build.js`) is written with `basePath()` from
    `lib/content.js` as a prefix: `/dist` in dev (`NODE_ENV=development`),
    `BASE_PATH` otherwise (the deploy workflow passes `/<repo>` for a GitHub
    Pages project site, nothing on a custom domain). Absolute URLs (canonical,
@@ -164,8 +207,12 @@ build time.
    and any collection loops, written as HTML with any Tailwind utilities, plus
    its own `<style>` and `<script>` when it needs them. There is no design
    system or component layer; a new page matches the look of the pages the
-   site already has (`styleReference`, which shows Claude the homepage or the
-   latest designed page). `scripts/lib/scaffold-templates.js` has the
+   site already has (`styleReference`: the homepage when it states an art
+   direction (`<!-- Direction: … -->`, its first line after a redesign) or was
+   copied, else a copied page, a page with a direction, the homepage or the
+   latest designed page). A direction is passed on as THE SITE'S ART DIRECTION,
+   which every page and the header and footer follow; a copied look makes new
+   pages reuse the copied stylesheet, wrapper and `imp-` class patterns. `scripts/lib/scaffold-templates.js` has the
    starting bodies. Everything written must work from 360px wide up: mobile
    first, columns only from `md:` or `lg:` up, no fixed pixel widths.
    `scripts/lib/design-rules.js` holds the design brief (`DESIGN_RULES`), and
@@ -202,7 +249,7 @@ the search index all update on the next build. Nothing else needs touching.
 | Phone, email, address, opening hours, booking link | `site.config.json` → `contact` (`phone`, `address` and `hours` are free text; the footer shows them with the email when `showContact` is on, and `lib/schema.js` adds the phone and address to the organisation's structured data). Sites made before they existed get them, empty, from migration `0001-contact-phone-address-hours`, because the web app only saves fields a file already has |
 | Logo, icon, favicon, name | `site.config.json` → `brand`: `logo` (the full logo, in place of the icon and name in the header), `logoDark` (the dark footer's; empty uses `logo`), `logoMark` (the square icon beside `logoText` when there's no logo), `favicon` (empty uses `logoMark`). Empty means not set. The web app uploads them to `assets/img/brand/` |
 | Nav or footer structure | `content/data/navigation.json`. A page can also add itself: frontmatter `menu: header`, `footer` or `both` (optional `menuLabel`, `menuOrder`) puts it after the listed links, once (`selfListed` in `lib/content.js`); footer ones go into the column marked `"auto": true`, else the first, else a new "Pages" column. Drafts never do |
-| Header and footer look | `content/data/navigation.json` → `appearance`: `header` `theme` (`light`/`dark`/`brand`), `layout` (`right`/`center`/`left`: where the menu sits), `sticky`, `style` (`bar`/`floating`: a rounded bar with space around it), `transparent` (see-through over the top of the page until scrolled), `shrink` (lower once scrolled); `footer` `theme` (`dark`/`light`/`brand`), `layout` (`columns`/`centered`/`minimal`), `showTagline`, `showContact`, `showSocial` (icons for `site.config.json` → `social`, as `nav.social`), `cta` (`{ title, text, label, url }`: a call-to-action strip above the footer, shown with a label and a link that resolves), `copyright` (after `© <year>`; empty = site name, "All rights reserved."). `navAppearance` in `lib/content.js` checks and defaults them into `nav.appearance` (on `nav`, not `data`, because `scaffold-schedule.js` renders the partials with only `site` and `nav`), adding `tone` and the `logo` for that background. `header.html`/`footer.html` put `theme`/`tone`/`layout`/`style` in data attributes and style them with `group-data-[…]/header` variants, since templates can't compare values; `assets/js/site.js` keeps the header's `data-scrolled` up to date for `transparent` and `shrink`. The Twinstack web app detects support by `nav.appearance` in both partials and `navAppearance` in `content.js`, and the newer options by `nav.appearance.header.style` in `header.html` and `nav.appearance.footer.layout` in `footer.html`; its installer copies both partials, `content.js` and `site.js` |
+| Header and footer look | `content/data/navigation.json` → `appearance`: `header` `theme` (`light`/`dark`/`brand`), `layout` (`right`/`center`/`left`: where the menu sits), `sticky`, `style` (`bar`/`floating`: a rounded bar with space around it), `transparent` (see-through over the top of the page until scrolled), `shrink` (lower once scrolled); `footer` `theme` (`dark`/`light`/`brand`), `layout` (`columns`/`centered`/`minimal`), `showTagline`, `showContact`, `showSocial` (icons for `site.config.json` → `social`, as `nav.social`), `cta` (`{ title, text, label, url }`: a call-to-action strip above the footer, shown with a label and a link that resolves), `copyright` (after `© <year>`; empty = site name, "All rights reserved."). `navAppearance` in `lib/content.js` checks and defaults them into `nav.appearance` (on `nav`, not `data`, because `scaffold-schedule.js` renders the partials with only `site` and `nav`), adding `tone`, the `logo` for that background and `footer.hasContact` (whether any contact detail is set, for a designed footer's contact heading). `header.html`/`footer.html` put `theme`/`tone`/`layout`/`style` in data attributes and style them with `group-data-[…]/header` variants, since templates can't compare values; `assets/js/site.js` keeps the header's `data-scrolled` up to date for `transparent` and `shrink`. The Twinstack web app detects support by `nav.appearance` in both partials and `navAppearance` in `content.js`, and the newer options by `nav.appearance.header.style` in `header.html` and `nav.appearance.footer.layout` in `footer.html`; its installer copies both partials, `content.js` and `site.js` |
 | Headline stats | `content/data/company.json` |
 | FAQ entries | `content/data/faq.json` |
 | The homepage | `content/pages/home.md` (`url: /`). It's an ordinary page with the `page` layout, so its body is what it shows. Older copies have a `home` layout fed by `content/data/home.json` |
@@ -210,6 +257,7 @@ the search index all update on the next build. Nothing else needs touching.
 | Page shell, meta tags, schema | `templates/partials/base.html` (renders `page.seo`), `scripts/lib/seo.js`, `scripts/lib/schema.js` |
 | The "page not found" page | `templates/partials/not-found.html`, which `build.js` builds as `404.html` (GitHub Pages serves it for any missing address). A page of the site's own at `url: /404.html` replaces it. Either way the page gets `notFound: true`; it isn't in the sitemap, the search index or `check.js`'s pages |
 | Visit counting | `site.config.json` → `analytics` (`endpoint`, `key`), written by the Twinstack web app when the owner turns analytics on; `base.html` then loads `assets/js/analytics.js`. Cookieless: it sends the path (without the base path), the outside referrer's host, `utm_source`/`utm_medium`/`utm_campaign`, the screen width and the time zone, plus clicks on phone, email, WhatsApp and outside links. It sends nothing on localhost, with Do Not Track or Global Privacy Control, or after `?twinstack-analytics=off`. The web app detects support by `site.analytics.key` in `base.html` and reads the event fields (`t`, `p`, `nf`, `r`, `us`, `um`, `uc`, `w`, `tz`, `k`, `h`), so keep them in step |
+| Site agent (the chat helper in the page's corner) | `site.config.json` → `agent` (`endpoint`, `key`, `name`, `greeting`, and when set `remember` (days), `consent: "banner"`, `color`, `position`, `icon`, `iconImage`, `label`; `base.html` passes each as a `data-` attribute, with `site.brand.logoMark` as `data-logo`). While it has a key, `build.js` also writes `agent-index.json`: every page's visible text from its rendered main part (`lib/agent-index.js`, `AGENT_TEXT_MAX`), which the web app's agent answers from, written by the Twinstack web app when the owner turns the site agent on; `base.html` then loads `assets/js/agent.js`. Dependency-free, in a shadow root (keyboard reachable, Esc closes, respects `prefers-reduced-motion`, lifts itself above a cookie or consent banner fixed to the bottom, takes `--color-brand`). It posts `text/plain` JSON batches to `<endpoint>/<key>/events` (`s` session id from sessionStorage, `p` path without the base path, `w` width, `e` events: `v` page view, `h` hover with `l` label, `u` link (site path, `ext:<host>`, `tel`, `mail`), `x` kind and `d` ms, `c` click, `s` scroll %, `t` seconds, `x` leaving), sends a link or button's rest while the pointer is still on it (slipping off its edge for under 0.3 s, `SLIP_MS`, doesn't end the rest) (on touch screens, which have no hover, scrolling stopping for `STILL_MS` with a link or button in the middle of the screen counts as resting on it, else the section there, `inFocus`; and a fast flick back to the top after 10 s counts as leaving) (at 0.4, 1.5 and 2.5 s, `CHECKPOINTS`, each only what's new) and a batch held back by one in flight as soon as it returns, shows a suggestion the answer may carry, reports `accepted`/`dismissed`/`ignored` to `/outcome` and sends typed questions to `/ask`. Never reads form fields, form values or other page text; with Do Not Track or Global Privacy Control it only sends questions. The web app detects support by `site.agent.key` in `base.html` and reads those fields (`server/src/site-agent-rules.js`), so keep them in step |
 | Other services' code (Google Analytics, a chat widget) | `content/data/scripts.json` → `items`: `name`, `code`, `place` (`head`, or `body`: the end of the page), `pages` (`"all"`, which includes the 404 page, or a list of addresses), `on`. `pageScripts` in `lib/content.js` picks a page's code and `build.js` hands it to `base.html` as `customHead`/`customBody`, only for a published build: `--drafts` and `--proposal` builds (the web app's previews) leave it out. `check.js` errors on a script with an unclosed tag and warns about an address that isn't a published page. The Twinstack web app edits the file on its Custom code screen and detects support by `customHead` in `base.html`. Pages kept as they are in `static/` don't go through `base.html`, so they don't get these |
 | Title format, X handle, search console verification | `site.config.json` → `seo` (see "Search engine optimisation" below) |
 | A page's structure | The page's own body. Old copies' per-type layouts in `templates/layouts/` |
@@ -235,7 +283,7 @@ npm run page:edit -- products "Add a short section listing the 5 most recent blo
 template engine syntax and the context variables available to that file
 (collections, `content/data/` files and partials are read from the site as it
 is, so new ones reach the prompt automatically), and writes back the complete
-file. It refuses to write if Claude's reply was cut off at the token limit,
+file. A file over `PATCH_ABOVE` (24,000 characters, usually a page copied from a website) isn't written again: Claude replies with up to 40 FIND/REPLACE edits (`PATCH_OUTPUT`), applied in place by `applyPatchReply`, which asks once more for any whose FIND didn't match exactly once and then runs the same checks; rewriting 100 KB of HTML took minutes, most of a new account's free credits, and was cut off at the token limit. It refuses to write if Claude's reply was cut off at the token limit,
 looks truncated, drops a required frontmatter field, or has unbalanced
 `{{#if}}`/`{{#each}}` blocks.
 
@@ -319,7 +367,7 @@ which it finds by tag (`header`, `footer`, `nav`, `aside`), by role (`banner`,
 or `<article>` is the content's own (an article's title or date) and stays. A
 `<nav>` counts as the old site's only above the page's `<h1>` or below its last
 heading. Between the headings (a section bar, a table of contents) it's the
-page's own and stays. Breadcrumbs always go. Claude is told to leave out any chrome that is
+page's own and stays. Breadcrumbs always go, except with `--keep-sidebars` (below). Claude is told to leave out any chrome that is
 still there, and to keep the page's wording rather than rewrite it. Placeholder
 frontmatter from `npm run new` is filled from the HTML (the meta description,
 the `<h1>`, the intro paragraph). The content is refused if it's over 150,000
@@ -697,6 +745,18 @@ too. The proposal carries both partials, the CSS and the scripts in `"files"`; t
 allows the partials only with `data-designed="copied"`, detects support by the literal
 `--with-header`, and puts the standard ones back with its header and footer installer.
 
+How the header and footer are found and shared (`chromeKind`/`CHROME_TOKEN` in `html-source.js`, `buildChrome`/`chromeKey`/`ownChrome` in `edit-page.js`):
+- A site's navigation box (`main-nav`, `site-navigation`, `nav-wrap`, BEM `__container`…) at the page's edges is the header with the logo it holds, not just its inner `<nav>`.
+- An outer box is part of the header or footer it holds (`#header-outer`, `.footer-wrap`, `site-footer-container`), so none stays behind as an empty bar or a second footer. A theme's slide-out or off-canvas panel (`#slide-out-widget-area`, `.offcanvas-nav`, `.side-drawer`) is taken whole, so its menu stays hidden until opened. Page numbers under a list of posts stay with the page.
+- Boxes the header sat in give the part's own wrapper their classes, ids (as `imp-id-<id>` classes, `wrapperIdClass`) and data attributes, per part, never the other part's. A box the page's content sits in too (a theme's page-wide wrapper, `shared` in `ancestorsAt`'s results) only passes styles down, like `<body>`: its z-index or size never reaches the header.
+- Rules for a part's own ids also apply when a theme's script moves the element into the page (`alsoIn`).
+- Pages share the site's header and footer when a visitor sees the same thing (`chromeKey`): the same words, links (however the address is written) and pictures (at any size). Which menu item is marked current, per-page classes and leftover attributes don't count. The shared menu marks the page being shown itself.
+
+`--keep-sidebars` (keeping styles) keeps the page's own breadcrumbs and sidebars (`keepPageParts` in
+`cleanHtml`): the Twinstack web app passes it for pages of a copied website ("Copy a website"), whose
+sidebar is part of the design being copied. They still never become the site's header or footer. The
+web app detects support by the literal `--keep-sidebars`.
+
 `--own-chrome` keeps the page's own header and footer on that page alone, without the site's (frontmatter
 `ownChrome: true`, which `base.html` reads), and `--site-chrome` always gives it the site's. Without either,
 `ownChrome` in `edit-page.js` decides. The web app asks the owner when an HTML file is uploaded on its Files
@@ -897,7 +957,12 @@ so they suit both.
 No design system. Pages use any Tailwind utilities (stock palette and arbitrary
 values included) and, when needed, their own `<style>` block scoped to the
 page. `styles/main.css` holds only the font, the `brand` accent, a small base
-layer, `.table-scroll` and the reduced-motion rule. Details in
+layer (including phone guards: long words wrap, embeds and code blocks stay in
+their column, `#main` clips sideways overflow, and below 40rem grid children
+may shrink), `.table-scroll` and the reduced-motion rule. `assets/js/site.js`
+wraps a table in `<main>` that's wider than its column in `.table-scroll`.
+`scripts/lib/responsive-check.js` warns (never refuses) when a page edit adds
+fixed widths, columns or text sizes that don't fit a phone. Details in
 `TAILWIND-GUIDELINES.md`.
 
 ## Style

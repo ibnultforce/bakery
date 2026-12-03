@@ -35,7 +35,11 @@
     "seo": "node --env-file-if-exists=.env scripts/seo.js",
     "seo:report": "node scripts/seo.js --html=seo-report.html",
     "seo:claude": "node --env-file-if-exists=.env scripts/seo.js --claude",
-    "seo:claude:preview": "node --env-file-if-exists=.env scripts/seo.js --claude --dry-run"
+    "seo:claude:preview": "node --env-file-if-exists=.env scripts/seo.js --claude --dry-run",
+    "translate": "node --env-file-if-exists=.env scripts/translate.js",
+    "translate:preview": "node --env-file-if-exists=.env scripts/translate.js --dry-run",
+    "translate:status": "node scripts/translate.js --status",
+    "test": "node --test scripts/tests/*.test.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.3",

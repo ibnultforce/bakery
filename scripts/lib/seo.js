@@ -234,11 +234,13 @@ export function auditPages(pages, site, root) {
   const indexed = results.filter((r) => r.page.noindex !== true && !r.page.draft && !r.seo.canonicalElsewhere);
   const byTitle = new Map();
   const byDescription = new Map();
+  // Pages compete only with pages in their own language: "Contact" in English and French isn't a duplicate.
+  const key = (page, text) => `${page.lang || ''}|${text.toLowerCase()}`;
   for (const r of indexed) {
-    const t = r.seo.title.toLowerCase();
-    const d = r.seo.description.toLowerCase();
+    const t = key(r.page, r.seo.title);
+    const d = key(r.page, r.seo.description);
     byTitle.set(t, [...(byTitle.get(t) || []), r.page.url]);
-    if (d && !isPlaceholder(d)) byDescription.set(d, [...(byDescription.get(d) || []), r.page.url]);
+    if (r.seo.description && !isPlaceholder(r.seo.description.toLowerCase())) byDescription.set(d, [...(byDescription.get(d) || []), r.page.url]);
   }
 
   for (const r of results) {
@@ -263,9 +265,9 @@ export function auditPages(pages, site, root) {
     }
 
     if (indexed.includes(r)) {
-      const sameTitle = (byTitle.get(seo.title.toLowerCase()) || []).filter((u) => u !== page.url);
+      const sameTitle = (byTitle.get(key(page, seo.title)) || []).filter((u) => u !== page.url);
       if (sameTitle.length) add('warning', 'metaTitle', `Same title as ${listUrls(sameTitle)}.`);
-      const sameDescription = (byDescription.get(seo.description.toLowerCase()) || []).filter((u) => u !== page.url);
+      const sameDescription = (byDescription.get(key(page, seo.description)) || []).filter((u) => u !== page.url);
       if (seo.description && sameDescription.length) add('warning', 'metaDescription', `Same description as ${listUrls(sameDescription)}.`);
     }
 

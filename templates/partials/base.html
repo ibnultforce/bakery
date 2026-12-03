@@ -1,19 +1,21 @@
 <!DOCTYPE html>
-<html lang="{{ site.language }}">
+<html lang="{{# if page.lang }}{{ page.lang }}{{ else }}{{ site.language }}{{/ if }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ page.seo.title }}</title>
 <meta name="description" content="{{ page.seo.description }}">
 <link rel="canonical" href="{{ page.seo.canonical }}">
-{{# if page.seo.robots }}<meta name="robots" content="{{ page.seo.robots }}">{{/ if }}
+{{# each page.alternates }}<link rel="alternate" hreflang="{{ code }}" href="{{ absoluteUrl }}">
+{{/ each }}{{# if page.alternates }}<link rel="alternate" hreflang="x-default" href="{{ page.alternates.0.absoluteUrl }}">
+{{/ if }}{{# if page.seo.robots }}<meta name="robots" content="{{ page.seo.robots }}">{{/ if }}
 {{# if site.seo.googleVerification }}<meta name="google-site-verification" content="{{ site.seo.googleVerification }}">{{/ if }}
 {{# if site.seo.bingVerification }}<meta name="msvalidate.01" content="{{ site.seo.bingVerification }}">{{/ if }}
 <meta name="theme-color" content="{{ site.themeColor }}">
 
 <meta property="og:type" content="{{ page.seo.type }}">
 <meta property="og:site_name" content="{{ site.name }}">
-<meta property="og:locale" content="{{ site.locale }}">
+<meta property="og:locale" content="{{# if page.locale }}{{ page.locale }}{{ else }}{{ site.locale }}{{/ if }}">
 <meta property="og:title" content="{{ page.seo.socialTitle }}">
 <meta property="og:description" content="{{ page.seo.description }}">
 <meta property="og:url" content="{{ page.seo.canonical }}">
@@ -44,7 +46,7 @@
 <body>
 {{# if page.scripts }}<script>window.TwinstackImported && TwinstackImported.body()</script>{{/ if }}
 <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-0 focus:top-0 focus:z-100 focus:bg-zinc-950 focus:px-4 focus:py-3 focus:text-white">Skip to content</a>
-{{# unless page.ownChrome }}{{> header }}{{/ unless }}
+{{# if page.languageLinks }}{{> language-switcher }}{{/ if }}{{# unless page.ownChrome }}{{> header }}{{/ unless }}
 <main id="main">
 {{{ main }}}
 </main>
@@ -53,6 +55,7 @@
 {{# each page.scripts }}{{# unless head }}<script src="{{ src }}"{{# if module }} type="module"{{/ if }}{{# if nomodule }} nomodule{{/ if }}{{# if defer }} defer{{/ if }}{{# if async }} async{{/ if }}></script>{{/ unless }}{{/ each }}{{/ if }}
 <script src="/assets/js/site.js" defer></script>
 {{# if site.analytics.key }}<script src="/assets/js/analytics.js" data-endpoint="{{ site.analytics.endpoint }}" data-key="{{ site.analytics.key }}"{{# if page.notFound }} data-not-found{{/ if }} defer></script>{{/ if }}
+{{# if site.agent.key }}<script src="/assets/js/agent.js" data-endpoint="{{ site.agent.endpoint }}" data-key="{{ site.agent.key }}" data-name="{{ site.agent.name }}" data-greeting="{{ site.agent.greeting }}"{{# if site.agent.remember }} data-remember="{{ site.agent.remember }}"{{/ if }}{{# if site.agent.consent }} data-remember-consent="{{ site.agent.consent }}"{{/ if }}{{# if site.agent.color }} data-color="{{ site.agent.color }}"{{/ if }}{{# if site.agent.position }} data-position="{{ site.agent.position }}"{{/ if }}{{# if site.agent.icon }} data-icon="{{ site.agent.icon }}"{{/ if }}{{# if site.agent.iconImage }} data-icon-image="{{ site.agent.iconImage }}"{{/ if }}{{# if site.agent.label }} data-label="{{ site.agent.label }}"{{/ if }}{{# if site.agent.animation }} data-animation="{{ site.agent.animation }}"{{/ if }}{{# if site.brand.logoMark }} data-logo="{{ site.brand.logoMark }}"{{/ if }} defer></script>{{/ if }}
 {{{ customBody }}}
 </body>
 </html>

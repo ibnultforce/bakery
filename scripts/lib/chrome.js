@@ -35,7 +35,7 @@ Only \`site\` and \`nav\` are in scope (no \`page\`). Never hard-code a menu lin
 - nav.footer: the footer's columns, each with title and links (label, url, external).
 - nav.legal: the legal links (label, url).
 - nav.appearance.header.logoOnLight / logoOnDark and nav.appearance.footer.logoOnLight / logoOnDark: the uploaded logo for a light or a dark background, empty when there is none. Use the one for the background you design.
-- nav.appearance.footer.showTagline, showContact (whether the owner wants those shown) and copyright (their own copyright text, may be empty).
+- nav.appearance.footer.showTagline, showContact (whether the owner wants those shown), hasContact (whether the site has any contact detail at all) and copyright (their own copyright text, may be empty).
 - site.brand.logoText (the name shown beside the icon), site.brand.logoMark (the square icon), site.name, site.footerTagline, site.foundedYear, site.contact.email / phone / whatsapp / whatsappUrl / address / hours (opening hours, as the owner wrote them), site.year.
 
 THE HEADER MUST
@@ -47,8 +47,8 @@ THE HEADER MUST
 
 THE FOOTER MUST
 - Be one <footer data-designed="claude" …> element.
-- Show the logo the same way, with nav.appearance.footer.logoOnLight or logoOnDark.
-- Show the tagline and contact details only when the owner wants them: {{# if nav.appearance.footer.showTagline }}{{# if site.footerTagline }}…{{ site.footerTagline }}…{{/ if }}{{/ if }} and {{# if nav.appearance.footer.showContact }}…{{# if site.contact.email }}<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a>{{/ if }}…{{/ if }}.
+- Show the logo the same way, with nav.appearance.footer.logoOnLight or logoOnDark. When the site has an uploaded logo but no separate one for dark backgrounds (hasDarkLogo false), the logo is made for light backgrounds: don't put it on a dark or brand-coloured footer, where it can't be read. Make the footer light, or set the logo on a light panel of its own.
+- Show the tagline and contact details only when the owner wants them: {{# if nav.appearance.footer.showTagline }}{{# if site.footerTagline }}…{{ site.footerTagline }}…{{/ if }}{{/ if }} and {{# if nav.appearance.footer.showContact }}…{{# if site.contact.email }}<a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a>{{/ if }}…{{/ if }}. A heading or box for the contact details goes inside {{# if nav.appearance.footer.hasContact }}…{{/ if }} too, so a site with none shows no empty heading.
 - Show every column: {{# each nav.footer }}…{{ title }}…{{# each links }}<a href="{{ url }}"{{# if external }} target="_blank" rel="noopener"{{/ if }}>{{ label }}</a>{{/ each }}…{{/ each }}.
 - Show the legal links: {{# each nav.legal }}<a href="{{ url }}">{{ label }}</a>{{/ each }}.
 - End with the copyright line: © {{ site.year }} {{# if nav.appearance.footer.copyright }}{{ nav.appearance.footer.copyright }}{{ else }}{{ site.name }}. All rights reserved.{{/ if }}
@@ -90,6 +90,7 @@ export function chromeData() {
       siteName: site.name,
       logoText: site.brand?.logoText,
       hasUploadedLogo: Boolean(site.brand?.logo),
+      hasDarkLogo: Boolean(site.brand?.logoDark),
       menu: nav.header.items.map((item) => ({ label: item.label, url: item.url || null, children: (item.children || []).map((c) => c.label) })),
       button: nav.header.cta || null,
       footerColumns: nav.footer.map((column) => ({ title: column.title, links: column.links.length })),
