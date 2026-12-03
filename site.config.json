@@ -110,5 +110,11 @@
       "0001-contact-phone-address-hours",
       "0002-footer-sitemap-link"
     ]
+  },
+  "agent": {
+    "endpoint": "https://edmonton-spencer-board-composed.trycloudflare.com/api/agent",
+    "key": "Bl_nUNKU8suJ-oC6NdrMalTq",
+    "name": "Site helper",
+    "greeting": "Hi! Can I help you find something?"
   }
 }
