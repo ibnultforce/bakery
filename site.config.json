@@ -115,6 +115,9 @@
     "endpoint": "https://edmonton-spencer-board-composed.trycloudflare.com/api/agent",
     "key": "Bl_nUNKU8suJ-oC6NdrMalTq",
     "name": "Site helper",
-    "greeting": "Hi! Can I help you find something?"
+    "greeting": "Hi! Can I help you find something?",
+    "color": "#16a34a",
+    "icon": "sparkle",
+    "animation": "bounce"
   }
 }
