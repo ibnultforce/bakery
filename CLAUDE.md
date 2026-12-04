@@ -94,7 +94,7 @@ build points menu links, listings, `pageUrls` and the page's own `href`s at that
 pages where they exist (`localiseNav`, `localiseLinks`) and takes menu wording from
 `content/translations/<code>/menu.json`; `base.html` sets `lang`, `og:locale` and hreflang links
 (x-default: the site's language) and shows `templates/partials/language-switcher.html` (a
-`<details>` dropdown; `site.js` closes it on Esc or a click outside) on every page of a multilingual
+`<details>` dropdown; `site.js` closes it on Esc or a click outside, and moves a header fixed or absolute at `top: 0`, as imported headers often are, below it) on every page of a multilingual
 site (`languageSwitcher`), listing every language it shows. Every page exists in every shown
 language: one not translated yet is built at `/<code>/…` with its own words (`fallbackPages` in
 `lib/content.js`: `fallback`, `contentLang` for `<html lang>`, `noindex`, canonical to the page),
@@ -111,6 +111,8 @@ HTML element, template tag and link of the page (`translationProblems`); it gets
 is never written while it fails. `check.js` warns about a translation with no page, and the SEO
 audit compares titles only within a language. The Twinstack web app's Languages tool runs these
 commands and detects support by `scripts/translate.js`.
+
+`site.config.json` → `googleTranslate: true` adds Google's free website translator (`templates/partials/google-translate.html`, included from `base.html`; the Twinstack web app detects support by `site.googleTranslate` in `base.html`): a fixed box in the bottom-left corner, so it never covers the header, with Google's top banner hidden. Visitors translate in their browser; nothing is saved or indexed.
 
 ## Architecture
 

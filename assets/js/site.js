@@ -136,3 +136,32 @@
     }
   }
 })();
+
+// The language bar sits above the page. A header positioned at the very top (fixed or absolute at
+// top: 0, as many imported sites' headers are) would cover it, so such headers start below the bar,
+// and fixed ones move back up as the bar scrolls away. Only elements within a few levels of <body>.
+(function () {
+  var bar = document.querySelector('[data-language-switcher]');
+  if (!bar || !window.getComputedStyle) return;
+  var moved = [];
+  var walk = function (el, depth) {
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+      if (c === bar || /^(SCRIPT|STYLE|LINK|MAIN)$/.test(c.tagName)) continue;
+      var s = getComputedStyle(c);
+      var top = parseFloat(s.top);
+      var anchored = s.position === 'fixed' || (s.position === 'absolute' && (!c.offsetParent || c.offsetParent === document.body));
+      if (anchored && top >= 0 && top < 2 && s.bottom !== '0px') moved.push({ el: c, fixed: s.position === 'fixed', top: top });
+      else if (depth < 3) walk(c, depth + 1);
+    }
+  };
+  var place = function () {
+    var height = bar.offsetHeight;
+    var shown = Math.max(0, bar.getBoundingClientRect().bottom);
+    moved.forEach(function (m) { m.el.style.top = (m.top + (m.fixed ? shown : height)) + 'px'; });
+  };
+  walk(document.body, 0);
+  if (!moved.length) return;
+  place();
+  window.addEventListener('scroll', place, { passive: true });
+  window.addEventListener('resize', place);
+})();
